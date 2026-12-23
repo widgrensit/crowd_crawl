@@ -3,9 +3,13 @@
 
 -export([start/2, stop/1]).
 
--spec start(application:start_type(), term()) -> {ok, pid()}.
+-spec start(application:start_type(), term()) -> {ok, pid()} | {error, term()}.
 start(_StartType, _StartArgs) ->
-    crowd_crawl_sup:start_link().
+    case crowd_crawl_sup:start_link() of
+        {ok, Pid} -> {ok, Pid};
+        ignore -> {error, supervisor_ignored};
+        {error, _} = Err -> Err
+    end.
 
 -spec stop(term()) -> ok.
 stop(_State) ->
