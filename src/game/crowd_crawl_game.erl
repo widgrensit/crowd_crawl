@@ -247,8 +247,7 @@ handle_dodge(State) ->
             {ok, State};
         false ->
             Enemies = maps:get(enemies, State),
-            enemy_counter_attack(Enemies, State),
-            {ok, State}
+            {ok, enemy_counter_attack(Enemies, State)}
     end.
 
 -spec handle_heal_potion(map()) -> {ok, map()} | {error, binary()}.
