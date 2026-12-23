@@ -7,7 +7,10 @@ boon_pick(Seed, RoomIdx) ->
     Boons = crowd_crawl_boons:random_options(Seed + RoomIdx, 3),
     #{
         template => ~"boon_pick",
-        options => [#{id => maps:get(id, B), label => maps:get(label, B), tarot => maps:get(tarot, B)} || B <- Boons],
+        options => [
+            #{id => maps:get(id, B), label => maps:get(label, B), tarot => maps:get(tarot, B)}
+         || B <- Boons
+        ],
         window_ms => 15000,
         method => ~"plurality",
         visibility => ~"live"
@@ -17,7 +20,10 @@ boon_pick(Seed, RoomIdx) ->
 path_choice(Doors) ->
     #{
         template => ~"path_choice",
-        options => [#{id => maps:get(id, D), label => maps:get(label, D), tarot => maps:get(tarot, D)} || D <- Doors],
+        options => [
+            #{id => maps:get(id, D), label => maps:get(label, D), tarot => maps:get(tarot, D)}
+         || D <- Doors
+        ],
         window_ms => 20000,
         method => ~"approval",
         visibility => ~"live"

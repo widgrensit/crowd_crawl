@@ -76,7 +76,9 @@ tick(#{phase := voting} = State) ->
     {ok, State};
 tick(#{phase := combat} = State) ->
     tick_combat(State);
-tick(#{phase := exploring, enemies := Enemies, tick_count := TC} = State) when length(Enemies) > 0 ->
+tick(#{phase := exploring, enemies := Enemies, tick_count := TC} = State) when
+    length(Enemies) > 0
+->
     {ok, State#{phase => combat, tick_count => TC + 1}};
 tick(#{phase := exploring, tick_count := TC} = State) ->
     {ok, State#{tick_count => TC + 1}}.
@@ -90,7 +92,10 @@ get_state(_PlayerId, State) ->
         room => room_render_data(maps:get(current_room, State)),
         hero => sanitize_hero(maps:get(hero, State)),
         enemies => [sanitize_enemy(E) || E <- maps:get(enemies, State)],
-        inventory => [maps:with([id, label, tarot, kind, rarity], B) || B <- maps:get(inventory, State)],
+        inventory => [
+            maps:with([id, label, tarot, kind, rarity], B)
+         || B <- maps:get(inventory, State)
+        ],
         equipment => sanitize_equipment(maps:get(equipment, State)),
         features => visible_features(maps:get(features, State)),
         rooms_cleared => maps:get(total_rooms_cleared, State),
@@ -119,8 +124,12 @@ vote_resolved(~"boon_pick", #{winner := Winner}, State) when is_binary(Winner) -
     Equipment = maybe_equip(Boon, maps:get(equipment, State)),
     Collected = maps:get(boons_collected, State) + 1,
     {ok, State#{
-        hero => Hero, inventory => Inventory, equipment => Equipment,
-        boons_collected => Collected, vote_active => false, phase => exploring
+        hero => Hero,
+        inventory => Inventory,
+        equipment => Equipment,
+        boons_collected => Collected,
+        vote_active => false,
+        phase => exploring
     }};
 vote_resolved(~"path_choice", #{winner := Winner}, State) when is_binary(Winner) ->
     enter_next_room(Winner, State#{vote_active => false});
@@ -149,7 +158,9 @@ handle_hero_input(#{~"action" := ~"move", ~"direction" := Dir}, #{phase := Phase
     Phase =:= exploring; Phase =:= combat
 ->
     handle_move(Dir, State);
-handle_hero_input(#{~"action" := ~"attack"} = Input, #{phase := exploring, enemies := Enemies} = State) when
+handle_hero_input(
+    #{~"action" := ~"attack"} = Input, #{phase := exploring, enemies := Enemies} = State
+) when
     length(Enemies) > 0
 ->
     handle_hero_input(Input, State#{phase => combat});
@@ -200,14 +211,15 @@ handle_attack(TargetIdx, State) ->
     Atk = maps:get(attack, Hero),
     Dmg = max(1, Atk - maps:get(defense, Target, 0)),
     TargetHp = maps:get(hp, Target) - Dmg,
-    {NewEnemies, Killed, ExtraGold, State1} = case TargetHp =< 0 of
-        true ->
-            SplitResult = maybe_boss_split(Target, OtherEnemies, maps:get(floor, State)),
-            GoldDrop = enemy_gold_drop(Target, maps:get(floor, State)),
-            {SplitResult, 1, GoldDrop, State};
-        false ->
-            {insert_at(Idx, Target#{hp => TargetHp}, OtherEnemies), 0, 0, State}
-    end,
+    {NewEnemies, Killed, ExtraGold, State1} =
+        case TargetHp =< 0 of
+            true ->
+                SplitResult = maybe_boss_split(Target, OtherEnemies, maps:get(floor, State)),
+                GoldDrop = enemy_gold_drop(Target, maps:get(floor, State)),
+                {SplitResult, 1, GoldDrop, State};
+            false ->
+                {insert_at(Idx, Target#{hp => TargetHp}, OtherEnemies), 0, 0, State}
+        end,
     State2 = State1#{
         enemies => NewEnemies,
         enemies_killed => maps:get(enemies_killed, State1) + Killed,
@@ -215,7 +227,8 @@ handle_attack(TargetIdx, State) ->
     },
     State3 = enemy_counter_attack(NewEnemies, State2),
     case maps:get(phase, State3) of
-        dead -> {ok, State3};
+        dead ->
+            {ok, State3};
         _ ->
             case NewEnemies of
                 [] -> trigger_room_clear(State3);
@@ -289,13 +302,17 @@ enemy_counter_attack(Enemies, State) ->
     Def = maps:get(defense, Hero),
     Darkness = maps:get(boss_modifier, State) =:= ~"darkness",
     BaseDmg = lists:sum([enemy_attack_dmg(E, Def) || E <- Enemies]),
-    TotalDmg = case Darkness of
-        true ->
-            MissRoll = rand:uniform(100),
-            case MissRoll =< 30 of true -> 0; false -> BaseDmg end;
-        false ->
-            BaseDmg
-    end,
+    TotalDmg =
+        case Darkness of
+            true ->
+                MissRoll = rand:uniform(100),
+                case MissRoll =< 30 of
+                    true -> 0;
+                    false -> BaseDmg
+                end;
+            false ->
+                BaseDmg
+        end,
     HeroHp = maps:get(hp, Hero) - TotalDmg,
     case HeroHp =< 0 of
         true ->
@@ -315,18 +332,25 @@ enemy_attack_dmg(Enemy, HeroDef) ->
     Atk = maps:get(attack, Enemy, 3),
     AttacksPerTurn = maps:get(attacks_per_turn, Enemy, 1),
     Behavior = maps:get(behavior, Enemy, melee),
-    BaseDmg = case Behavior of
-        tank -> max(1, (Atk - HeroDef) div 2);
-        _ -> max(1, Atk - HeroDef)
-    end,
+    BaseDmg =
+        case Behavior of
+            tank -> max(1, (Atk - HeroDef) div 2);
+            _ -> max(1, Atk - HeroDef)
+        end,
     IsBoss = maps:get(is_boss, Enemy, false),
     Ability = maps:get(boss_ability, Enemy, none),
-    AbilityDmg = case {IsBoss, Ability} of
-        {true, fire_breath} -> BaseDmg;
-        {true, shadow_dodge} ->
-            case rand:uniform(100) =< 50 of true -> BaseDmg; false -> 0 end;
-        _ -> 0
-    end,
+    AbilityDmg =
+        case {IsBoss, Ability} of
+            {true, fire_breath} ->
+                BaseDmg;
+            {true, shadow_dodge} ->
+                case rand:uniform(100) =< 50 of
+                    true -> BaseDmg;
+                    false -> 0
+                end;
+            _ ->
+                0
+        end,
     (BaseDmg + AbilityDmg) * AttacksPerTurn.
 
 -spec tick_boss_abilities(map()) -> map().
@@ -345,11 +369,16 @@ maybe_summon_minions(#{boss_ability := summon}, #{enemies := Enemies} = State) -
         true ->
             Floor = maps:get(floor, State),
             Minion = #{
-                name => ~"Skeleton Minion", hp => 15 + Floor * 3,
-                attack => 4 + Floor, defense => 1,
-                sprite => ~"skeleton", behavior => melee,
-                x => 5 + rand:uniform(4), y => 2 + rand:uniform(4),
-                id => erlang:unique_integer([positive]), is_boss => false
+                name => ~"Skeleton Minion",
+                hp => 15 + Floor * 3,
+                attack => 4 + Floor,
+                defense => 1,
+                sprite => ~"skeleton",
+                behavior => melee,
+                x => 5 + rand:uniform(4),
+                y => 2 + rand:uniform(4),
+                id => erlang:unique_integer([positive]),
+                is_boss => false
             },
             State#{enemies => Enemies ++ [Minion]};
         false ->
@@ -363,10 +392,14 @@ maybe_boss_split(#{boss_ability := split, is_boss := true} = Boss, Others, Floor
     Hp = max(20, maps:get(hp, Boss, 0) div 2),
     Atk = maps:get(attack, Boss) div 2,
     Copy1 = Boss#{
-        hp => Hp, attack => Atk, name => ~"Hydra Head",
+        hp => Hp,
+        attack => Atk,
+        name => ~"Hydra Head",
         id => erlang:unique_integer([positive]),
-        boss_ability => none, is_boss => false,
-        x => maps:get(x, Boss) - 1, y => maps:get(y, Boss)
+        boss_ability => none,
+        is_boss => false,
+        x => maps:get(x, Boss) - 1,
+        y => maps:get(y, Boss)
     },
     Copy2 = Copy1#{
         id => erlang:unique_integer([positive]),
@@ -467,7 +500,9 @@ maybe_boss_drop(true, State) ->
     Inventory = [Boon | maps:get(inventory, State)],
     Equipment = maybe_equip(Boon, maps:get(equipment, State)),
     Collected = maps:get(boons_collected, State) + 1,
-    State#{hero => Hero, inventory => Inventory, equipment => Equipment, boons_collected => Collected};
+    State#{
+        hero => Hero, inventory => Inventory, equipment => Equipment, boons_collected => Collected
+    };
 maybe_boss_drop(false, State) ->
     State.
 
@@ -505,15 +540,16 @@ enter_next_room(DoorId, State) ->
     Hero = maps:get(hero, State),
     IsBoss = maps:get(is_boss, Room, false),
     Enemies0 = maps:get(enemies, Room, []),
-    Enemies = case IsBoss of
-        true ->
-            [Boss | Rest] = Enemies0,
-            Modifier = maps:get(boss_modifier, State),
-            {ModBoss, ExtraMinions} = crowd_crawl_enemies:apply_boss_modifier(Boss, Modifier),
-            [ModBoss | Rest ++ ExtraMinions];
-        false ->
-            Enemies0
-    end,
+    Enemies =
+        case IsBoss of
+            true ->
+                [Boss | Rest] = Enemies0,
+                Modifier = maps:get(boss_modifier, State),
+                {ModBoss, ExtraMinions} = crowd_crawl_enemies:apply_boss_modifier(Boss, Modifier),
+                [ModBoss | Rest ++ ExtraMinions];
+            false ->
+                Enemies0
+        end,
     {ok, State#{
         room_index => RoomIdx,
         current_room => Room,
@@ -537,8 +573,15 @@ check_feature_trigger(X, Y, State) ->
 -spec check_feature_at(integer(), integer(), [map()], [map()], map()) -> map().
 check_feature_at(_X, _Y, [], Acc, State) ->
     State#{features => lists:reverse(Acc)};
-check_feature_at(X, Y, [#{type := trap, x := FX, y := FY, hidden := true, triggered := false} = F | Rest], Acc, State)
-    when FX =:= X, FY =:= Y ->
+check_feature_at(
+    X,
+    Y,
+    [#{type := trap, x := FX, y := FY, hidden := true, triggered := false} = F | Rest],
+    Acc,
+    State
+) when
+    FX =:= X, FY =:= Y
+->
     Dmg = 10 + rand:uniform(11),
     Hero = maps:get(hero, State),
     Hp = max(0, maps:get(hp, Hero) - Dmg),
@@ -555,11 +598,13 @@ find_interactable(X, Y, Features) ->
 -spec find_interactable(integer(), integer(), [map()], [map()]) -> {ok, map(), [map()]} | none.
 find_interactable(_X, _Y, [], _Acc) ->
     none;
-find_interactable(X, Y, [#{type := chest, x := FX, y := FY, opened := false} = F | Rest], Acc)
-    when FX =:= X, FY =:= Y ->
+find_interactable(X, Y, [#{type := chest, x := FX, y := FY, opened := false} = F | Rest], Acc) when
+    FX =:= X, FY =:= Y
+->
     {ok, F, lists:reverse(Acc) ++ Rest};
-find_interactable(X, Y, [#{type := fountain, x := FX, y := FY, used := false} = F | Rest], Acc)
-    when FX =:= X, FY =:= Y ->
+find_interactable(X, Y, [#{type := fountain, x := FX, y := FY, used := false} = F | Rest], Acc) when
+    FX =:= X, FY =:= Y
+->
     {ok, F, lists:reverse(Acc) ++ Rest};
 find_interactable(X, Y, [F | Rest], Acc) ->
     find_interactable(X, Y, Rest, [F | Acc]).
@@ -578,7 +623,9 @@ interact_feature(#{type := chest, loot_type := item} = F, Rest, State) ->
     Collected = maps:get(boons_collected, State) + 1,
     {ok, State#{
         features => [F#{opened => true} | Rest],
-        hero => Hero, inventory => Inventory, equipment => Equipment,
+        hero => Hero,
+        inventory => Inventory,
+        equipment => Equipment,
         boons_collected => Collected
     }};
 interact_feature(#{type := chest, loot_type := trap} = F, Rest, State) ->
@@ -737,13 +784,15 @@ sanitize_enemy(E) ->
 
 sanitize_equipment(Equipment) when is_map(Equipment) ->
     maps:map(
-        fun(_Slot, none) -> ~"none";
-           (_Slot, Item) when is_map(Item) -> maps:with([id, label, rarity], Item);
-           (_Slot, V) -> V
+        fun
+            (_Slot, none) -> ~"none";
+            (_Slot, Item) when is_map(Item) -> maps:with([id, label, rarity], Item);
+            (_Slot, V) -> V
         end,
         Equipment
     );
-sanitize_equipment(_) -> #{}.
+sanitize_equipment(_) ->
+    #{}.
 
 room_render_data(Room) ->
     maps:with([tiles, width, height, doors, type, features, is_boss], Room).
@@ -761,10 +810,11 @@ visible_feature(F) ->
 -spec enemy_gold_drop(map(), pos_integer()) -> integer().
 enemy_gold_drop(Enemy, Floor) ->
     IsBoss = maps:get(is_boss, Enemy, false),
-    Base = case IsBoss of
-        true -> 10 + rand:uniform(20);
-        false -> 1 + rand:uniform(10)
-    end,
+    Base =
+        case IsBoss of
+            true -> 10 + rand:uniform(20);
+            false -> 1 + rand:uniform(10)
+        end,
     Base * Floor.
 
 -spec clamp(integer(), integer(), integer()) -> integer().
@@ -772,7 +822,8 @@ clamp(Val, Min, Max) ->
     max(Min, min(Max, Val)).
 
 -spec extract_at(non_neg_integer(), [T]) -> {T, [T]} when T :: map().
-extract_at(0, [H | T]) -> {H, T};
+extract_at(0, [H | T]) ->
+    {H, T};
 extract_at(N, [H | T]) ->
     {Item, Rest} = extract_at(N - 1, T),
     {Item, [H | Rest]}.
