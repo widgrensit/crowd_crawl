@@ -62,12 +62,15 @@ pick_room_type(S, false) ->
     {lists:nth(Idx, Types), S1}.
 
 -spec generate_tiles(atom(), rand:state()) -> {list(), integer(), integer(), rand:state()}.
-generate_tiles(square, S) -> {make_room(8, 8), 8, 8, S};
-generate_tiles(rectangle, S) -> {make_room(10, 6), 10, 6, S};
+generate_tiles(square, S) ->
+    {make_room(8, 8), 8, 8, S};
+generate_tiles(rectangle, S) ->
+    {make_room(10, 6), 10, 6, S};
 generate_tiles(lshape, S) ->
     Tiles = block_region(make_room(10, 8), 6, 0, 4, 4),
     {Tiles, 10, 8, S};
-generate_tiles(corridor, S) -> {make_room(12, 4), 12, 4, S};
+generate_tiles(corridor, S) ->
+    {make_room(12, 4), 12, 4, S};
 generate_tiles(cross, S) ->
     T0 = make_room(10, 10),
     T1 = block_region(T0, 0, 0, 3, 3),
@@ -89,37 +92,71 @@ generate_tiles(chamber, S) ->
     T3 = set_tile(T2, 3, 4, wall),
     T4 = set_tile(T3, 4, 4, wall),
     {T4, 8, 8, S};
-generate_tiles(boss, S) -> {make_room(12, 10), 12, 10, S}.
+generate_tiles(boss, S) ->
+    {make_room(12, 10), 12, 10, S}.
 
 -spec make_room(pos_integer(), pos_integer()) -> list().
 make_room(W, H) ->
-    [[case X =:= 0 orelse X =:= W - 1 orelse Y =:= 0 orelse Y =:= H - 1 of
-        true -> wall;
-        false -> floor
-    end || X <- lists:seq(0, W - 1)] || Y <- lists:seq(0, H - 1)].
+    [
+        [
+            case X =:= 0 orelse X =:= W - 1 orelse Y =:= 0 orelse Y =:= H - 1 of
+                true -> wall;
+                false -> floor
+            end
+         || X <- lists:seq(0, W - 1)
+        ]
+     || Y <- lists:seq(0, H - 1)
+    ].
 
 -spec block_region(list(), integer(), integer(), integer(), integer()) -> list().
 block_region(Tiles, StartX, StartY, BlockW, BlockH) ->
     W = length(hd(Tiles)),
     H = length(Tiles),
-    [[case X >= StartX andalso X < StartX + BlockW andalso
-          Y >= StartY andalso Y < StartY + BlockH of
-        true -> wall;
-        false -> tile_at(Tiles, X, Y)
-    end || X <- lists:seq(0, W - 1)] || Y <- lists:seq(0, H - 1)].
+    [
+        [
+            case
+                X >= StartX andalso X < StartX + BlockW andalso
+                    Y >= StartY andalso Y < StartY + BlockH
+            of
+                true -> wall;
+                false -> tile_at(Tiles, X, Y)
+            end
+         || X <- lists:seq(0, W - 1)
+        ]
+     || Y <- lists:seq(0, H - 1)
+    ].
 
 -spec generate_doors(atom(), integer(), integer(), rand:state()) -> {[map()], rand:state()}.
 generate_doors(boss, W, H, S) ->
-    {[#{id => ~"boss_exit", label => ~"The Abyss", tarot => ~"tower", x => W div 2, y => H - 1}], S};
+    {
+        [#{id => ~"boss_exit", label => ~"The Abyss", tarot => ~"tower", x => W div 2, y => H - 1}],
+        S
+    };
 generate_doors(corridor, W, _H, S) ->
     {[#{id => ~"end", label => ~"Continue", tarot => ~"chariot", x => W - 1, y => 2}], S};
 generate_doors(_Type, W, H, S) ->
     {Count, S1} = rand:uniform_s(2, S),
     DoorCount = Count + 1,
-    Tarots = [~"fool", ~"magician", ~"priestess", ~"empress", ~"emperor",
-              ~"hermit", ~"fortune", ~"star", ~"temperance", ~"judgment"],
-    Labels = [~"Dark Passage", ~"Lit Hallway", ~"Crumbling Path",
-              ~"Hidden Door", ~"Grand Archway", ~"Narrow Crack"],
+    Tarots = [
+        ~"fool",
+        ~"magician",
+        ~"priestess",
+        ~"empress",
+        ~"emperor",
+        ~"hermit",
+        ~"fortune",
+        ~"star",
+        ~"temperance",
+        ~"judgment"
+    ],
+    Labels = [
+        ~"Dark Passage",
+        ~"Lit Hallway",
+        ~"Crumbling Path",
+        ~"Hidden Door",
+        ~"Grand Archway",
+        ~"Narrow Crack"
+    ],
     Positions = [{W - 1, H div 2}, {W div 2, 0}, {0, H div 2}],
     Doors = lists:map(
         fun(I) ->
@@ -138,7 +175,8 @@ generate_doors(_Type, W, H, S) ->
     ),
     {Doors, S1}.
 
--spec generate_enemies(rand:state(), integer(), pos_integer(), boolean()) -> {[map()], rand:state()}.
+-spec generate_enemies(rand:state(), integer(), pos_integer(), boolean()) ->
+    {[map()], rand:state()}.
 generate_enemies(S, _RoomIdx, Floor, true) ->
     generate_boss(S, Floor);
 generate_enemies(S, RoomIdx, Floor, false) ->
@@ -183,7 +221,8 @@ generate_features(S, Tiles, W, H, Floor, false) ->
             LootType = loot_type(LootRoll),
             Feature = #{
                 type => chest,
-                x => FX, y => FY,
+                x => FX,
+                y => FY,
                 opened => false,
                 loot_type => LootType,
                 id => I,
@@ -198,7 +237,9 @@ generate_features(S, Tiles, W, H, Floor, false) ->
     {Features2, S4} = lists:foldl(
         fun(I, {Acc, Si}) ->
             {FX, FY, Si1} = find_random_floor(Si, Tiles, W, H),
-            Trap = #{type => trap, x => FX, y => FY, hidden => true, triggered => false, id => 100 + I},
+            Trap = #{
+                type => trap, x => FX, y => FY, hidden => true, triggered => false, id => 100 + I
+            },
             {[Trap | Acc], Si1}
         end,
         {Features, S3},
@@ -249,10 +290,12 @@ find_floor_tile(Tiles, W, H, StartX, StartY) ->
 -spec find_floor_spiral(list(), integer(), integer(), integer(), integer(), integer()) ->
     {integer(), integer()}.
 find_floor_spiral(Tiles, W, H, CX, CY, Radius) when Radius < W + H ->
-    Candidates = [{CX + DX, CY + DY} ||
-        DX <- lists:seq(-Radius, Radius),
+    Candidates = [
+        {CX + DX, CY + DY}
+     || DX <- lists:seq(-Radius, Radius),
         DY <- lists:seq(-Radius, Radius),
-        abs(DX) =:= Radius orelse abs(DY) =:= Radius],
+        abs(DX) =:= Radius orelse abs(DY) =:= Radius
+    ],
     case lists:search(fun({X, Y}) -> is_floor(Tiles, W, H, X, Y) end, Candidates) of
         {value, Pos} -> Pos;
         false -> find_floor_spiral(Tiles, W, H, CX, CY, Radius + 1)

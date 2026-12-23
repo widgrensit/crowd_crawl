@@ -28,6 +28,7 @@
     ]},
     {kura, [
         {repo, asobi_repo},
+        {backend, kura_backend_postgres},
         {host, "${DATABASE_HOST}"},
         {port, 5432},
         {database, "${DATABASE_NAME}"},

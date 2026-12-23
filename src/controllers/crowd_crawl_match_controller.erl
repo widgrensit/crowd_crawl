@@ -11,7 +11,7 @@ create(#{auth_data := #{player_id := _PlayerId}} = _Req) ->
         tick_rate => 200
     },
     case asobi_match_sup:start_match(Config) of
-        {ok, Pid} ->
+        {ok, Pid} when is_pid(Pid) ->
             Info = asobi_match_server:get_info(Pid),
             {json, 200, #{}, Info};
         {error, Reason} ->
